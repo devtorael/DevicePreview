@@ -24,15 +24,20 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 
 	-- Device profiles. Width/Height = LOGICAL resolution Roblox uses on that device
 	-- (landscape). Calibrate them against real screenshots (see README).
+	-- TopbarLeft: where the game's topbar starts, after Roblox's own buttons (logo + menu/chat
+	-- pill end at x=166 on PC 1080p, measured on a real screenshot). SideInset: notch / Dynamic Island.
 	local PROFILES = {
-		{ Name = "PC 1080p", Width = 1920, Height = 1080, Touch = false, TopInset = 58, SideInset = 0, TopbarLeft = 104, TopbarRight = 60 },
-		{ Name = "Moto G9 Power", Width = 800, Height = 360, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 104, TopbarRight = 60 },
-		{ Name = "Moto G14", Width = 914, Height = 411, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 104, TopbarRight = 60 },
-		{ Name = "iPhone 14", Width = 844, Height = 390, Touch = true, TopInset = 58, SideInset = 47, TopbarLeft = 104, TopbarRight = 60 },
-		{ Name = "iPad 10", Width = 1180, Height = 820, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 104, TopbarRight = 60 },
+		{ Name = "PC 1080p", Width = 1920, Height = 1080, Touch = false, TopInset = 58, SideInset = 0, TopbarLeft = 166, TopbarRight = 12 },
+		{ Name = "Moto G9 Power", Width = 800, Height = 360, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 166, TopbarRight = 12 },
+		{ Name = "Moto G14", Width = 914, Height = 411, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 166, TopbarRight = 12 },
+		{ Name = "iPhone 14", Width = 844, Height = 390, Touch = true, TopInset = 58, SideInset = 47, TopbarLeft = 166, TopbarRight = 12 },
+		{ Name = "iPhone 16 Pro Max", Width = 956, Height = 440, Touch = true, TopInset = 58, SideInset = 62, TopbarLeft = 166, TopbarRight = 12 },
+		{ Name = "iPad 10", Width = 1180, Height = 820, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 166, TopbarRight = 12 },
+		{ Name = "iPad Pro 13", Width = 1376, Height = 1032, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 166, TopbarRight = 12 },
+		{ Name = "Tablet Android", Width = 1280, Height = 800, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 166, TopbarRight = 12 },
 	}
 
-	local VERSION = "v0.11"
+	local VERSION = "v0.12"
 	local REFRESH_SECONDS = 2 -- mirror mode clones the whole PlayerGui: keep it rare
 
 	local isRunning = RunService:IsRunning()
@@ -110,6 +115,37 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 	sky.Rotation = 90
 	sky.Color = ColorSequence.new(Color3.fromRGB(40, 110, 200), Color3.fromRGB(170, 215, 245))
 	sky.Parent = screen
+
+	-- Roblox's own topbar buttons (CoreGui, not in the game): drawn so the game's icons
+	-- can be compared with them. Sizes from a real 1080p screenshot: logo 44x44 at x=18,
+	-- menu/chat pill 96x44 at x=70, both centred in the 58 px inset.
+	local core = Instance.new("Frame")
+	core.Name = "RobloxCoreTopbar"
+	core.BackgroundTransparency = 1
+	core.Size = UDim2.fromOffset(170, 58)
+	core.ZIndex = 1000
+	core.Parent = screen
+	local function corePill(x, w, text)
+		local f = Instance.new("TextLabel")
+		f.Position = UDim2.fromOffset(x, 7)
+		f.Size = UDim2.fromOffset(w, 44)
+		f.BackgroundColor3 = Color3.fromRGB(18, 18, 21)
+		f.BackgroundTransparency = 0.1
+		f.TextColor3 = Color3.new(1, 1, 1)
+		f.Font = Enum.Font.BuilderSansBold
+		f.TextSize = 20
+		f.Text = text
+		f.ZIndex = 1000
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(1, 0)
+		c.Parent = f
+		f.Parent = core
+	end
+	corePill(18, 44, "R")
+	corePill(70, 96, "≡    ✉")
+	local function placeCore()
+		core.Position = UDim2.fromOffset(currentProfile and currentProfile.SideInset or 0, 0)
+	end
 
 	-- Warning when the Play viewport is not the device's shape: UIs that place things
 	-- from AbsoluteSize/AbsolutePosition (TutorialGuide...) were computed for that viewport.
@@ -614,6 +650,7 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 			b.BackgroundColor3 = prof == p and Color3.fromRGB(0, 120, 215) or Color3.fromRGB(70, 70, 70)
 		end
 		fitScreen()
+		placeCore()
 		if interactive then
 			startSandbox()
 		else
@@ -643,7 +680,8 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 	-- "Telas": open any screen of the game in the sandbox (Scenarios.lua + every ScreenGui)
 	local screensButton = makeButton("Telas", 103)
 	local menu = Instance.new("ScrollingFrame")
-	menu.Position = UDim2.fromOffset(4, TOPBAR + 4)
+	menu.AnchorPoint = Vector2.new(1, 0)
+	menu.Position = UDim2.new(1, -4, 0, TOPBAR + 4)
 	menu.Size = UDim2.new(0, 230, 1, -TOPBAR - 70)
 	menu.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 	menu.BorderSizePixel = 0
