@@ -296,6 +296,16 @@ end
 -- property reads that must lie about the screen
 function Sandbox:_readHook(real, p, k)
 	local opts = self.Opts
+	-- sizes the engine reports in window pixels (scaled by the preview zoom): back to device pixels.
+	-- TopbarPlus sizes its buttons from TextBounds; layouts and scrollers use the content sizes.
+	if k == "TextBounds" or k == "AbsoluteContentSize" or k == "AbsoluteCanvasSize" or k == "AbsoluteWindowSize" then
+		local ok, v = pcall(function()
+			return real[k]
+		end)
+		if ok and typeof(v) == "Vector2" then
+			return v / self.Opts.Scale()
+		end
+	end
 	if (k == "AbsoluteSize" or k == "AbsolutePosition") and (real:IsA("GuiBase2d")) then
 		local obj = self._mounted[real] or real
 		if k == "AbsoluteSize" then

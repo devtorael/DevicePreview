@@ -53,7 +53,7 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 		profile(TOUCH, "Galaxy Tab S9", 1280, 800),
 	}
 
-	local VERSION = "v0.13"
+	local VERSION = "v0.14"
 	local REFRESH_SECONDS = 2 -- mirror mode clones the whole PlayerGui: keep it rare
 
 	local isRunning = RunService:IsRunning()
