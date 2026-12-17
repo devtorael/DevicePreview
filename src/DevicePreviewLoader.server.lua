@@ -17,7 +17,7 @@ local SOURCES = {
 	"https://raw.githubusercontent.com/devtorael/DevicePreview/main/src/", -- auto-update on any PC
 }
 local EMBEDDED = nil -- build.py puts every file's source here (works with no server)
-local FILES = { "DevicePreview.lua", "Sandbox.lua" } -- first = entry point
+local FILES = { "DevicePreview.lua", "Sandbox.lua", "Scenarios.lua" } -- first = entry point
 local SETTING = "DevicePreviewSources" -- JSON { [file] = source }
 
 local isRunning = RunService:IsRunning()

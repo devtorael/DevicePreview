@@ -46,6 +46,15 @@ dentro da tela do aparelho, com o tamanho, o toque e o `ViewportSize` do perfil.
 - Trocar de aparelho reinicia a UI no tamanho novo; "Atualizar" reinicia também.
 - Telas que dependem de resposta do servidor (loja com estoque, leilão...) abrem vazias até ter stubs.
 
+## Menu "Telas" (no Interativo)
+Abre qualquer tela, inclusive as de ProximityPrompt e modais: Gem Shop, Merchant, Ticket Shop, Starter Pack, Plus,
+Daily Rewards (pode resgatar / já resgatou), Quests, Roleta, Leilão e Clã (sem clã, líder, membro, criar, procurar).
+Embaixo, "Mostrar/esconder ScreenGui" liga qualquer ScreenGui do jogo.
+- As telas são abertas pelas funções do próprio controller (`src/Scenarios.lua`, lista `Screens`).
+- O servidor falso (`Stubs`) responde com dados gerados pelas funções do Config (rotação do Merchant, estoque da
+  Ticket Shop, quests do dia...), então os valores são sempre possíveis no jogo. Compras e resgates são simulados.
+- Nova tela = nova entrada em `Screens` (e um stub, se ela pedir dados ao servidor).
+
 ## Modo celular no Play
 Com a janela aberta (em Edit) e um perfil de toque escolhido, o plugin define `Workspace.DebugControlType = "MOBILE"`
 (lido por `Utils.General.GetControlType`, só no Studio). O próximo Play monta a UI como celular. Fechar a janela ou

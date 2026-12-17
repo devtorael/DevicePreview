@@ -2,7 +2,7 @@
 Run after any change:  python build.py   (Studio reloads local plugins when the file changes)."""
 import os, re
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src")
-FILES = ["DevicePreview.lua", "Sandbox.lua"]
+FILES = ["DevicePreview.lua", "Sandbox.lua", "Scenarios.lua"]
 OUT = os.path.join(os.environ["LOCALAPPDATA"], "Roblox", "Plugins", "DevicePreviewLoader.lua")
 
 def long_string(text):

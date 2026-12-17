@@ -32,7 +32,7 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 		{ Name = "iPad 10", Width = 1180, Height = 820, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 104, TopbarRight = 60 },
 	}
 
-	local VERSION = "v0.10"
+	local VERSION = "v0.11"
 	local REFRESH_SECONDS = 2 -- mirror mode clones the whole PlayerGui: keep it rare
 
 	local isRunning = RunService:IsRunning()
@@ -414,6 +414,31 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 		end
 	end
 
+	-- Extra modules: from the loader, or straight from GitHub (older loaders only ship the first two files)
+	local function requireExtra(name)
+		local ok, m = pcall(loadModule, name)
+		if ok then
+			return m
+		end
+		local src = game:GetService("HttpService"):GetAsync(
+			"https://raw.githubusercontent.com/devtorael/DevicePreview/main/src/" .. name .. ".lua?t=" .. os.time(), true)
+		local module = Instance.new("ModuleScript")
+		module.Name = name
+		module.Source = src
+		return require(module)
+	end
+	local scenarios
+	local function getScenarios()
+		if scenarios == nil then
+			local ok, m = pcall(requireExtra, "Scenarios")
+			scenarios = ok and m or false
+			if not ok then
+				warn("[DevicePreview] Scenarios.lua: " .. tostring(m))
+			end
+		end
+		return scenarios or nil
+	end
+
 	-- Interactive mode (Sandbox) ----------------------------------------------
 	local logLabel = Instance.new("TextLabel")
 	logLabel.AnchorPoint = Vector2.new(0, 1)
@@ -554,6 +579,7 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 			PlayerAttributes = snapshot and snapshot.Attributes or nil,
 			PlayerName = "Preview",
 			Log = pushLog,
+			Stubs = getScenarios() and getScenarios().Stubs or nil,
 		})
 		local ok2, err = pcall(sandbox.Start, sandbox, { SkipScripts = { PlayerModule = true } })
 		if not ok2 then
@@ -614,12 +640,113 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 			refresh()
 		end
 	end)
+	-- "Telas": open any screen of the game in the sandbox (Scenarios.lua + every ScreenGui)
+	local screensButton = makeButton("Telas", 103)
+	local menu = Instance.new("ScrollingFrame")
+	menu.Position = UDim2.fromOffset(4, TOPBAR + 4)
+	menu.Size = UDim2.new(0, 230, 1, -TOPBAR - 70)
+	menu.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+	menu.BorderSizePixel = 0
+	menu.ScrollBarThickness = 6
+	menu.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	menu.CanvasSize = UDim2.new()
+	menu.Visible = false
+	menu.ZIndex = 40
+	menu.Parent = background
+	local menuLayout = Instance.new("UIListLayout")
+	menuLayout.Padding = UDim.new(0, 2)
+	menuLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	menuLayout.Parent = menu
+
+	local function menuItem(text, order, isHeader, onClick)
+		local b = Instance.new(isHeader and "TextLabel" or "TextButton")
+		b.Size = UDim2.new(1, -8, 0, 24)
+		b.BackgroundColor3 = isHeader and Color3.fromRGB(35, 35, 35) or Color3.fromRGB(60, 60, 60)
+		b.BorderSizePixel = 0
+		b.TextColor3 = isHeader and Color3.fromRGB(255, 200, 80) or Color3.new(1, 1, 1)
+		b.Font = isHeader and Enum.Font.SourceSansBold or Enum.Font.SourceSans
+		b.TextSize = 15
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		b.Text = "  " .. text
+		b.LayoutOrder = order
+		b.ZIndex = 41
+		b.Parent = menu
+		if onClick then
+			b.MouseButton1Click:Connect(function()
+				menu.Visible = false
+				onClick()
+			end)
+		end
+	end
+
+	local function rebuildMenu()
+		for _, c in menu:GetChildren() do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+		if not sandbox then
+			menuItem("ligue o Interativo primeiro", 1, true)
+			return
+		end
+		local order = 0
+		local function nextOrder()
+			order += 1
+			return order
+		end
+		local sc = getScenarios()
+		menuItem("Telas do jogo", nextOrder(), true)
+		for _, screen in (sc and sc.Screens or {}) do
+			menuItem(screen.Name, nextOrder(), false, function()
+				local current = sandbox
+				pushLog("info", "abrindo " .. screen.Name)
+				task.spawn(function()
+					local ok, err = pcall(screen.Open, current)
+					if not ok then
+						pushLog("error", screen.Name .. ": " .. tostring(err))
+					end
+				end)
+			end)
+		end
+		menuItem("Mostrar/esconder ScreenGui", nextOrder(), true)
+		local guis = {}
+		for sg, frame in sandbox._mounted do
+			table.insert(guis, { sg = sg, frame = frame })
+		end
+		table.sort(guis, function(a, b)
+			return a.sg.Name < b.sg.Name
+		end)
+		for _, g in guis do
+			menuItem(g.sg.Name .. (g.frame.Visible and "  (visível)" or ""), nextOrder(), false, function()
+				local proxy = sandbox._wrap(g.sg)
+				proxy.Enabled = not g.frame.Visible
+				-- many screens keep their main frame hidden: show the first one too
+				if g.frame.Visible then
+					for _, child in g.frame:GetChildren() do
+						if child:IsA("GuiObject") then
+							child.Visible = true
+							break
+						end
+					end
+				end
+			end)
+		end
+	end
+	screensButton.MouseButton1Click:Connect(function()
+		menu.Visible = not menu.Visible
+		if menu.Visible then
+			rebuildMenu()
+		end
+	end)
+
 	local modeButton = makeButton("Interativo", 102)
 	local function setInteractive(on)
 		interactive = on
 		pcall(plugin.SetSetting, plugin, "Interactive", on)
 		modeButton.BackgroundColor3 = interactive and Color3.fromRGB(0, 150, 80) or Color3.fromRGB(70, 70, 70)
 		pauseButton.Visible = not interactive
+		screensButton.Visible = interactive
+		menu.Visible = false
 		logLabel.Visible = interactive
 		warnLabel.Text = ""
 		if interactive then
