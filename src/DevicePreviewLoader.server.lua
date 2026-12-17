@@ -127,12 +127,8 @@ end
 plugin.Unloading:Connect(stop)
 
 if isRunning then
-	local saved = EMBEDDED or savedSources()
-	if saved then
-		run(saved)
-	else
-		warn("[DevicePreview] nenhum código salvo: clique em Recarregar no Edit primeiro")
-	end
+	-- Play also fetches the latest code (GitHub), so a test always runs the current plugin
+	fetchAndRun()
 	return
 end
 
