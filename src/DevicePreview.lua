@@ -53,7 +53,7 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 		profile(TOUCH, "Galaxy Tab S9", 1280, 800),
 	}
 
-	local VERSION = "v0.14"
+	local VERSION = "v0.15"
 	local REFRESH_SECONDS = 2 -- mirror mode clones the whole PlayerGui: keep it rare
 
 	local isRunning = RunService:IsRunning()
@@ -160,11 +160,13 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 	local function placeCore()
 		core:ClearAllChildren()
 		local p = currentProfile
+		-- same row as TopbarPlus icons (top 12, 44 tall in a 58 inset): TopbarPlus aligns itself
+		-- with these buttons in the real game, so they must share its row here too
 		if p.Core == "touch" then
-			corePill(52, 5, 132, 42, "R    ✉    ☊")
+			corePill(52, 12, 132, 44, "R    ✉    ☊")
 		else
-			corePill(18, 7, 44, 44, "R")
-			corePill(70, 7, 96, 44, "≡    ✉")
+			corePill(18, 12, 44, 44, "R")
+			corePill(70, 12, 96, 44, "≡    ✉")
 		end
 	end
 
