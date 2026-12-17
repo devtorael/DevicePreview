@@ -24,20 +24,36 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 
 	-- Device profiles. Width/Height = LOGICAL resolution Roblox uses on that device
 	-- (landscape). Calibrate them against real screenshots (see README).
-	-- TopbarLeft: where the game's topbar starts, after Roblox's own buttons (logo + menu/chat
-	-- pill end at x=166 on PC 1080p, measured on a real screenshot). SideInset: notch / Dynamic Island.
+	-- TopbarLeft/Right: where the game's topbar starts/ends, around Roblox's own buttons.
+	-- Measured on real screenshots: PC 1080p (logo + menu/chat pill end at x=166) and a
+	-- Moto G14 (one pill logo/chat/voice from x=52 to 184, 42 px tall; right margin 41).
+	-- Core = how Roblox's buttons are drawn: "pc" or "touch". SideInset: notch / Dynamic Island.
+	local PC = { TopInset = 58, SideInset = 0, TopbarLeft = 166, TopbarRight = 12, Core = "pc" }
+	local TOUCH = { TopInset = 58, SideInset = 0, TopbarLeft = 185, TopbarRight = 41, Core = "touch" }
+	local function profile(base, name, w, h, extra)
+		local p = table.clone(base)
+		p.Name, p.Width, p.Height, p.Touch = name, w, h, base == TOUCH
+		for k, v in extra or {} do
+			p[k] = v
+		end
+		return p
+	end
 	local PROFILES = {
-		{ Name = "PC 1080p", Width = 1920, Height = 1080, Touch = false, TopInset = 58, SideInset = 0, TopbarLeft = 166, TopbarRight = 12 },
-		{ Name = "Moto G9 Power", Width = 800, Height = 360, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 166, TopbarRight = 12 },
-		{ Name = "Moto G14", Width = 914, Height = 411, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 166, TopbarRight = 12 },
-		{ Name = "iPhone 14", Width = 844, Height = 390, Touch = true, TopInset = 58, SideInset = 47, TopbarLeft = 166, TopbarRight = 12 },
-		{ Name = "iPhone 16 Pro Max", Width = 956, Height = 440, Touch = true, TopInset = 58, SideInset = 62, TopbarLeft = 166, TopbarRight = 12 },
-		{ Name = "iPad 10", Width = 1180, Height = 820, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 166, TopbarRight = 12 },
-		{ Name = "iPad Pro 13", Width = 1376, Height = 1032, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 166, TopbarRight = 12 },
-		{ Name = "Tablet Android", Width = 1280, Height = 800, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 166, TopbarRight = 12 },
+		profile(PC, "PC 1080p", 1920, 1080),
+		profile(TOUCH, "Moto G9 Power", 800, 360),
+		profile(TOUCH, "Moto G14", 914, 411),
+		profile(TOUCH, "iPhone 14", 844, 390, { SideInset = 47 }),
+		profile(TOUCH, "iPhone 16 Pro Max", 956, 440, { SideInset = 62 }),
+		profile(TOUCH, "iPad 10.2 (9ª)", 1080, 810),
+		profile(TOUCH, "iPad 10", 1180, 820),
+		profile(TOUCH, "iPad mini 6", 1133, 744),
+		profile(TOUCH, "iPad Pro 13", 1376, 1032),
+		profile(TOUCH, "REDMAGIC Astra 2", 1200, 752),
+		profile(TOUCH, "Galaxy Tab A9", 1005, 600),
+		profile(TOUCH, "Galaxy Tab S9", 1280, 800),
 	}
 
-	local VERSION = "v0.12"
+	local VERSION = "v0.13"
 	local REFRESH_SECONDS = 2 -- mirror mode clones the whole PlayerGui: keep it rare
 
 	local isRunning = RunService:IsRunning()
@@ -116,19 +132,19 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 	sky.Color = ColorSequence.new(Color3.fromRGB(40, 110, 200), Color3.fromRGB(170, 215, 245))
 	sky.Parent = screen
 
-	-- Roblox's own topbar buttons (CoreGui, not in the game): drawn so the game's icons
-	-- can be compared with them. Sizes from a real 1080p screenshot: logo 44x44 at x=18,
-	-- menu/chat pill 96x44 at x=70, both centred in the 58 px inset.
+	-- Roblox's own topbar buttons (CoreGui, not in the game): drawn so the game's icons can be
+	-- compared with them. PC: logo 44x44 at x=18 + menu/chat pill 96x44 at x=70.
+	-- Touch: one pill logo/chat/voice 132x42 at x=52 (measured on a Moto G14).
 	local core = Instance.new("Frame")
 	core.Name = "RobloxCoreTopbar"
 	core.BackgroundTransparency = 1
-	core.Size = UDim2.fromOffset(170, 58)
+	core.Size = UDim2.fromOffset(200, 58)
 	core.ZIndex = 1000
 	core.Parent = screen
-	local function corePill(x, w, text)
+	local function corePill(x, y, w, h, text)
 		local f = Instance.new("TextLabel")
-		f.Position = UDim2.fromOffset(x, 7)
-		f.Size = UDim2.fromOffset(w, 44)
+		f.Position = UDim2.fromOffset(x, y)
+		f.Size = UDim2.fromOffset(w, h)
 		f.BackgroundColor3 = Color3.fromRGB(18, 18, 21)
 		f.BackgroundTransparency = 0.1
 		f.TextColor3 = Color3.new(1, 1, 1)
@@ -141,10 +157,15 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 		c.Parent = f
 		f.Parent = core
 	end
-	corePill(18, 44, "R")
-	corePill(70, 96, "≡    ✉")
 	local function placeCore()
-		core.Position = UDim2.fromOffset(currentProfile and currentProfile.SideInset or 0, 0)
+		core:ClearAllChildren()
+		local p = currentProfile
+		if p.Core == "touch" then
+			corePill(52, 5, 132, 42, "R    ✉    ☊")
+		else
+			corePill(18, 7, 44, 44, "R")
+			corePill(70, 7, 96, 44, "≡    ✉")
+		end
 	end
 
 	-- Warning when the Play viewport is not the device's shape: UIs that place things
@@ -594,6 +615,24 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 		end
 		local p = currentProfile
 		local snapshot = isRunning and captureSnapshot() or loadSnapshot()
+		-- Interativo always shows a veteran: tutorial done, every screen unlocked
+		local data = snapshot and snapshot.Data or profileData()
+		local attributes = table.clone(snapshot and snapshot.Attributes or {})
+		attributes.TutorialStep = "COMPLETED"
+		attributes.IsTutorialActive = false
+		local function finishTutorial(t)
+			if type(t) ~= "table" then
+				return
+			end
+			if type(t.Tutorial) == "string" then
+				t.Tutorial = "id:Tutorial;IsActive:false;Step:5;StonesCollected:0;IsCompleted:true"
+			end
+			if type(t.Stats) == "string" then
+				t.Stats = t.Stats:gsub("FirstSession:true", "FirstSession:false")
+			end
+			finishTutorial(t.Private)
+		end
+		finishTutorial(data)
 		if snapshot then
 			pushLog("info", "dados reais capturados " .. os.date("%d/%m %H:%M", snapshot.Time or 0))
 		else
@@ -611,8 +650,8 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 			TopbarLeft = p.TopbarLeft,
 			TopbarRight = p.TopbarRight,
 			Touch = p.Touch,
-			ProfileData = snapshot and snapshot.Data or profileData(),
-			PlayerAttributes = snapshot and snapshot.Attributes or nil,
+			ProfileData = data,
+			PlayerAttributes = attributes,
 			PlayerName = "Preview",
 			Log = pushLog,
 			Stubs = getScenarios() and getScenarios().Stubs or nil,
@@ -642,13 +681,31 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 		end))
 	end
 
+	-- device picker (a dropdown: too many devices for one button each)
+	local deviceButton = makeButton("Aparelho ▾", 1)
+	deviceButton.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
+	local deviceMenu = Instance.new("ScrollingFrame")
+	deviceMenu.Position = UDim2.fromOffset(4, TOPBAR + 4)
+	deviceMenu.Size = UDim2.new(0, 260, 1, -TOPBAR - 70)
+	deviceMenu.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+	deviceMenu.BorderSizePixel = 0
+	deviceMenu.ScrollBarThickness = 6
+	deviceMenu.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	deviceMenu.CanvasSize = UDim2.new()
+	deviceMenu.Visible = false
+	deviceMenu.ZIndex = 40
+	deviceMenu.Parent = background
+	local deviceLayout = Instance.new("UIListLayout")
+	deviceLayout.Padding = UDim.new(0, 2)
+	deviceLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	deviceLayout.Parent = deviceMenu
+
 	local function selectProfile(p)
 		currentProfile = p
 		pcall(plugin.SetSetting, plugin, "Profile", p.Name)
 		applyControlType(p)
-		for prof, b in profileButtons do
-			b.BackgroundColor3 = prof == p and Color3.fromRGB(0, 120, 215) or Color3.fromRGB(70, 70, 70)
-		end
+		deviceButton.Text = "  " .. p.Name .. " ▾  "
+		deviceMenu.Visible = false
 		fitScreen()
 		placeCore()
 		if interactive then
@@ -658,12 +715,26 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 		end
 	end
 	for i, p in PROFILES do
-		local b = makeButton(p.Name, i)
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(1, -8, 0, 24)
+		b.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+		b.BorderSizePixel = 0
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.Font = Enum.Font.SourceSans
+		b.TextSize = 15
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		b.Text = string.format("  %s  (%dx%d)", p.Name, p.Width, p.Height)
+		b.LayoutOrder = i
+		b.ZIndex = 41
+		b.Parent = deviceMenu
 		profileButtons[p] = b
 		b.MouseButton1Click:Connect(function()
 			selectProfile(p)
 		end)
 	end
+	deviceButton.MouseButton1Click:Connect(function()
+		deviceMenu.Visible = not deviceMenu.Visible
+	end)
 	local pauseButton = makeButton("Pausar", 100)
 	pauseButton.MouseButton1Click:Connect(function()
 		paused = not paused
