@@ -32,8 +32,8 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 		{ Name = "iPad 10", Width = 1180, Height = 820, Touch = true, TopInset = 58, SideInset = 0, TopbarLeft = 104, TopbarRight = 60 },
 	}
 
-	local VERSION = "v0.9"
-	local REFRESH_SECONDS = 0.5
+	local VERSION = "v0.10"
+	local REFRESH_SECONDS = 2 -- mirror mode clones the whole PlayerGui: keep it rare
 
 	local isRunning = RunService:IsRunning()
 	widget.Title = "Device Preview " .. VERSION .. (isRunning and " (Play)" or "")
@@ -615,8 +615,9 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 		end
 	end)
 	local modeButton = makeButton("Interativo", 102)
-	modeButton.MouseButton1Click:Connect(function()
-		interactive = not interactive
+	local function setInteractive(on)
+		interactive = on
+		pcall(plugin.SetSetting, plugin, "Interactive", on)
 		modeButton.BackgroundColor3 = interactive and Color3.fromRGB(0, 150, 80) or Color3.fromRGB(70, 70, 70)
 		pauseButton.Visible = not interactive
 		logLabel.Visible = interactive
@@ -627,9 +628,17 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 			stopSandbox()
 			refresh()
 		end
+	end
+	modeButton.MouseButton1Click:Connect(function()
+		setInteractive(not interactive)
 	end)
 
 	selectProfile(currentProfile)
+	-- Interativo is the default (the mirror only copies the PC layout); the choice is remembered
+	local okMode, savedMode = pcall(plugin.GetSetting, plugin, "Interactive")
+	if not okMode or savedMode ~= false then
+		setInteractive(true)
+	end
 
 	-- Live loop (only while the window is open)
 	local alive = true
