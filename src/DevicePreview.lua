@@ -29,19 +29,25 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 	-- Moto G14 (one pill logo/chat/voice from x=52 to 184, 42 px tall; right margin 41).
 	-- Core = how Roblox's buttons are drawn: "pc" or "touch". SideInset: notch / Dynamic Island.
 	local PC = { TopInset = 58, SideInset = 0, TopbarLeft = 166, TopbarRight = 12, Core = "pc" }
-	local TOUCH = { TopInset = 58, SideInset = 0, TopbarLeft = 185, TopbarRight = 41, Core = "touch" }
+	local TOUCH = { TopInset = 58, SideInset = 0, Core = "touch" }
+	-- Touch: Roblox's pill starts 17 px inside the safe area and the game's topbar 150 px inside
+	-- (Moto G14: safe inset 35 from the punch-hole camera -> pill at 52, topbar at 185, right end 41).
 	local function profile(base, name, w, h, extra)
 		local p = table.clone(base)
 		p.Name, p.Width, p.Height, p.Touch = name, w, h, base == TOUCH
 		for k, v in extra or {} do
 			p[k] = v
 		end
+		if p.Touch then
+			p.TopbarLeft = p.SideInset + 150
+			p.TopbarRight = p.SideInset + 6
+		end
 		return p
 	end
 	local PROFILES = {
 		profile(PC, "PC 1080p", 1920, 1080),
-		profile(TOUCH, "Moto G9 Power", 800, 360),
-		profile(TOUCH, "Moto G14", 914, 411),
+		profile(TOUCH, "Moto G9 Power", 800, 360, { SideInset = 35 }), -- punch-hole camera: estimated like the G14
+		profile(TOUCH, "Moto G14", 914, 411, { SideInset = 35 }), -- measured: edge UI 33-38 px inside on both sides
 		profile(TOUCH, "iPhone 14", 844, 390, { SideInset = 47 }),
 		profile(TOUCH, "iPhone 16 Pro Max", 956, 440, { SideInset = 62 }),
 		profile(TOUCH, "iPad 10.2 (9ª)", 1080, 810),
@@ -53,7 +59,7 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 		profile(TOUCH, "Galaxy Tab S9", 1280, 800),
 	}
 
-	local VERSION = "v0.15"
+	local VERSION = "v0.16"
 	local REFRESH_SECONDS = 2 -- mirror mode clones the whole PlayerGui: keep it rare
 
 	local isRunning = RunService:IsRunning()
@@ -163,7 +169,7 @@ return function(plugin: Plugin, widget: DockWidgetPluginGui, loadModule: (string
 		-- same row as TopbarPlus icons (top 12, 44 tall in a 58 inset): TopbarPlus aligns itself
 		-- with these buttons in the real game, so they must share its row here too
 		if p.Core == "touch" then
-			corePill(52, 12, 132, 44, "R    ✉    ☊")
+			corePill(p.SideInset + 17, 12, 132, 44, "R    ✉    ☊")
 		else
 			corePill(18, 12, 44, 44, "R")
 			corePill(70, 12, 96, 44, "≡    ✉")

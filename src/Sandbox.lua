@@ -383,8 +383,8 @@ function Sandbox:_layoutMount(sg, f)
 	local o = self.Opts
 	local insets = sg.ScreenInsets
 	if insets == Enum.ScreenInsets.TopbarSafeInsets then
-		f.Position = UDim2.fromOffset(o.SideInset + o.TopbarLeft, 0)
-		f.Size = UDim2.new(1, -(2 * o.SideInset + o.TopbarLeft + o.TopbarRight), 0, o.TopInset)
+		f.Position = UDim2.fromOffset(o.TopbarLeft, 0) -- TopbarLeft/Right are screen positions (safe area included)
+		f.Size = UDim2.new(1, -(o.TopbarLeft + o.TopbarRight), 0, o.TopInset)
 	else
 		local side = insets ~= Enum.ScreenInsets.None and o.SideInset or 0
 		local top = insets == Enum.ScreenInsets.CoreUISafeInsets and o.TopInset or 0
